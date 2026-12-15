@@ -4,6 +4,7 @@ import morgan from 'morgan'
 import mongoose from 'mongoose'
 import dotenv from 'dotenv'
 import { Member, Visit, Payment, QuickVisit } from './models.js'
+import { PLANS, calculatePrice } from './pricing.js'
 
 dotenv.config()
 
@@ -18,18 +19,11 @@ mongoose.connect(MONGO_URI).then(() => {
   process.exit(1)
 })
 
-// BUG FIX v3: planes mensuales/anuales usan meses calendario, no días planos
-// Así "2 de enero + mensual" vence el "2 de febrero" (no el 1)
-const PLANS = {
-  visita:       { days: 0,   months: 0,  price: 80,   label: 'Visita' },
-  semana:       { days: 7,   months: 0,  price: 150,  label: '1 Semana' },
-  '15dias':     { days: 15,  months: 0,  price: 250,  label: '15 Días' },
-  mensualPromo: { days: 30,  months: 1,  price: 400,  label: 'Mensual Promo' },
-  estudiante:   { days: 30,  months: 1,  price: 350,  label: 'Promo Estudiantes' },
-  mensual:      { days: 30,  months: 1,  price: 500,  label: 'Mensual' },
-  hotSale:      { days: 30,  months: 1,  price: 425,  label: 'Mensual Hot Sale 🔥' },
-  parejas:      { days: 30,  months: 1,  price: 400,  label: 'Parejas o Más' },
-  anual:        { days: 365, months: 12, price: 5000, label: 'Anual' }
+function paymentPricing(quote) {
+  return {
+    ...quote,
+    ...(quote.discountAmount > 0 ? { discountReason: 'anniversary' } : {})
+  }
 }
 
 function uid() {
@@ -49,7 +43,7 @@ function getLocalTimestamp() {
     })
     const s = fmt.format(new Date())
     return s.replace(' ', 'T')
-  } catch (e) {
+  } catch {
     // Fallback: calcular manualmente con offset -6 horas (UTC-6 es CST México)
     const now = new Date()
     const mexicoTime = new Date(now.getTime() - 6 * 60 * 60 * 1000) // UTC a UTC-6
@@ -117,7 +111,12 @@ async function loadMembers() {
 
   const paymentsByMember = payments.reduce((acc, p) => {
     acc[p.memberId] = acc[p.memberId] || []
-    acc[p.memberId].push({ id: p._id, at: p.at, type: p.type, amount: p.amount })
+    acc[p.memberId].push({
+      id: p._id, at: p.at, type: p.type, amount: p.amount,
+      ...(p.baseAmount != null ? { baseAmount: p.baseAmount } : {}),
+      ...(p.discountAmount != null ? { discountAmount: p.discountAmount } : {}),
+      ...(p.discountReason ? { discountReason: p.discountReason } : {})
+    })
     return acc
   }, {})
 
@@ -188,16 +187,22 @@ app.get('/members', async (req, res) => {
 })
 
 app.post('/members', async (req, res) => {
-  const { firstName, paterno = '', materno = '', email = '', phone = '', joinDate, planType = 'mensual', quantity = 1 } = req.body || {}
-  if (!firstName || !phone || !paterno || !materno) return res.status(400).json({ error: 'firstName, phone, paterno y materno son requeridos' })
+  const { firstName, paterno = '', materno = '', email = '', phone = '', joinDate, planType = 'mensual', quantity = 1, anniversaryDiscount = false } = req.body || {}
+  if (![firstName, phone, paterno, materno].every(value => typeof value === 'string' && value.trim())) {
+    return res.status(400).json({ error: 'firstName, phone, paterno y materno son requeridos' })
+  }
+  let quote
+  try {
+    quote = calculatePrice(planType, quantity, anniversaryDiscount)
+  } catch (err) {
+    return res.status(400).json({ error: err.message })
+  }
   const plan = PLANS[planType]
-  if (!plan) return res.status(400).json({ error: 'planType inválido' })
 
   const id = uid()
   const joinISO = joinDate || getLocalDate()
-  const qty = Math.max(1, parseInt(quantity) || 1)
-  const basePrice = plan.price
-  const totalPrice = basePrice * qty
+  const qty = quantity
+  const totalPrice = quote.amount
   
   // Calcular expiración con cantidad - BUG FIX v3: meses calendario
   let expiry
@@ -218,7 +223,7 @@ app.post('/members', async (req, res) => {
   const fullName = `${firstNameUpper} ${paternoUpper} ${maternoUpper}`.trim()
 
   await Member.create({ id, firstName: firstNameUpper, paterno: paternoUpper, materno: maternoUpper, email, phone, joinDate: joinISO, planType, price: totalPrice, expiry, createdAt })
-  await Payment.create({ memberId: id, memberName: fullName, at: createdAt, type: planType, amount: totalPrice, createdAt })
+  await Payment.create({ memberId: id, memberName: fullName, at: createdAt, type: planType, ...paymentPricing(quote), createdAt })
   // Auto-register entry for new member (method='new-member' distinguishes it from paid visits)
   await Visit.create({ memberId: id, name: fullName, at: createdAt, method: 'new-member', paymentType: null, createdAt })
 
@@ -229,7 +234,7 @@ app.post('/members', async (req, res) => {
     price: totalPrice,
     expiry,
     visits: [],
-    payments: [{ at: createdAt, type: planType, amount: totalPrice }]
+    payments: [{ at: createdAt, type: planType, ...paymentPricing(quote) }]
   })
 })
 
@@ -245,14 +250,20 @@ app.put('/members/:id', async (req, res) => {
     email = current.email,
     phone = current.phone,
     joinDate = current.joinDate,
-    planType = current.planType
+    planType = current.planType,
+    anniversaryDiscount = false
   } = req.body || {}
 
-  const plan = PLANS[planType]
-  if (!plan) return res.status(400).json({ error: 'planType inválido' })
-
-  const price = plan.price
-  const expiry = computeExpiry(joinDate, planType)
+  let quote
+  try {
+    quote = calculatePrice(planType, 1, anniversaryDiscount)
+  } catch (err) {
+    return res.status(400).json({ error: err.message })
+  }
+  // Cambiar datos de contacto no revaloriza la membresía existente.
+  const renewing = Object.hasOwn(req.body || {}, 'planType') || Object.hasOwn(req.body || {}, 'joinDate')
+  const price = renewing ? quote.amount : current.price
+  const expiry = renewing ? computeExpiry(joinDate, planType) : current.expiry
 
   await Member.updateOne({ id }, { firstName, paterno, materno, email, phone, joinDate, planType, price, expiry })
 
@@ -271,9 +282,18 @@ app.delete('/members/:id', async (req, res) => {
 
 app.post('/members/:id/visit', async (req, res) => {
   const { id } = req.params
-  const { paymentType = null, method = 'manual' } = req.body || {}
+  const { paymentType = null, method = 'manual', anniversaryDiscount = false } = req.body || {}
   const member = await Member.findOne({ id })
   if (!member) return res.status(404).json({ error: 'No encontrado' })
+
+  let quote
+  if (paymentType !== null) {
+    try {
+      quote = calculatePrice(paymentType, 1, anniversaryDiscount)
+    } catch (err) {
+      return res.status(400).json({ error: err.message })
+    }
+  }
 
   const timestamp = getLocalTimestamp()
   const today     = getLocalDate()   // YYYY-MM-DD en zona México
@@ -298,9 +318,8 @@ app.post('/members/:id/visit', async (req, res) => {
   await Visit.create({ memberId: id, name, at: timestamp, method, paymentType, createdAt: timestamp })
 
   if (paymentType) {
-    const amount = paymentType === 'visita' ? PLANS['visita'].price : (PLANS[paymentType]?.price || member.price || 0)
     const memberName = buildFullName(member)
-    await Payment.create({ memberId: id, memberName, at: timestamp, type: paymentType, amount, createdAt: timestamp })
+    await Payment.create({ memberId: id, memberName, at: timestamp, type: paymentType, ...paymentPricing(quote), createdAt: timestamp })
   }
 
   const members = await loadMembers()
@@ -310,14 +329,19 @@ app.post('/members/:id/visit', async (req, res) => {
 
 app.post('/members/:id/payment', async (req, res) => {
   const { id } = req.params
-  const { type, amount } = req.body || {}
+  const { type, anniversaryDiscount = false } = req.body || {}
   const member = await Member.findOne({ id })
   if (!member) return res.status(404).json({ error: 'No encontrado' })
-  if (!type) return res.status(400).json({ error: 'type requerido' })
-  const amt = amount ?? PLANS[type]?.price ?? member.price ?? 0
+  let quote
+  try {
+    // El navegador selecciona el descuento, nunca el importe del cobro.
+    quote = calculatePrice(type, 1, anniversaryDiscount)
+  } catch (err) {
+    return res.status(400).json({ error: err.message })
+  }
   const timestamp = getLocalTimestamp()
   const memberName = buildFullName(member)
-  await Payment.create({ memberId: id, memberName, at: timestamp, type, amount: amt, createdAt: timestamp })
+  await Payment.create({ memberId: id, memberName, at: timestamp, type, ...paymentPricing(quote), createdAt: timestamp })
   const members = await loadMembers()
   const updated = members.find(m => m.id === id)
   res.json(updated)
@@ -329,8 +353,9 @@ app.get('/quick-visits', async (req, res) => {
 })
 
 app.post('/quick-visits', async (req, res) => {
-  const { name, amount = 80 } = req.body || {}
-  if (!name) return res.status(400).json({ error: 'name requerido' })
+  const { name } = req.body || {}
+  if (typeof name !== 'string' || !name.trim()) return res.status(400).json({ error: 'name requerido' })
+  const amount = PLANS.visita.price
   // Prevent creating a quick-visit for a name that exactly matches a registered member
   try {
     const members = await Member.find()
@@ -397,7 +422,7 @@ app.post('/maintenance/backfill-payment-names', async (req, res) => {
   res.json({ updated, message: `${updated} pagos actualizados con nombres de miembros` })
 })
 
-app.listen(PORT, () => {
+app.listen(PORT, process.env.HOST, () => {
   console.log(`✅ MongoDB conectado`)
   console.log(`🚀 API escuchando en puerto ${PORT}`)
   console.log(`📍 Frontend: https://potros-sistema.netlify.app`)

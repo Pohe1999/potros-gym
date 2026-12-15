@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useRef } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { TrendingUp, DollarSign, Calendar, BarChart2, Download, Lock, Unlock, CreditCard, Zap, ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react'
 import { AreaChart, Area, Tooltip, ResponsiveContainer, XAxis } from 'recharts'
@@ -13,20 +13,19 @@ const PLAN_LABELS = {
 
 function CountUp({ target, prefix = '$', duration = 1300 }) {
   const [val, setVal] = useState(0)
-  const rafRef = useRef(null)
 
   useEffect(() => {
-    if (rafRef.current) cancelAnimationFrame(rafRef.current)
-    setVal(0)
-    const startTime = performance.now()
+    let frameId
+    let startTime = null
     const tick = (now) => {
-      const t = Math.min((now - startTime) / duration, 1)
+      if (startTime === null) startTime = now
+      const t = duration > 0 ? Math.max(0, Math.min((now - startTime) / duration, 1)) : 1
       const eased = 1 - Math.pow(1 - t, 3)
       setVal(Math.round(eased * target))
-      if (t < 1) rafRef.current = requestAnimationFrame(tick)
+      if (t < 1) frameId = requestAnimationFrame(tick)
     }
-    rafRef.current = requestAnimationFrame(tick)
-    return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current) }
+    frameId = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frameId)
   }, [target, duration])
 
   return <>{prefix}{val.toLocaleString()}</>
@@ -93,7 +92,7 @@ export default function IncomePanel({ members = [], quickVisits = [] }) {
       const fullName = `${m.firstName || m.name || ''} ${m.paterno || ''} ${m.materno || ''}`.trim()
       ;(m.payments || []).forEach(p => {
         if (p.at?.startsWith(today))
-          items.push({ kind: 'payment', at: p.at, name: fullName, label: PLAN_LABELS[p.type] || p.type, amount: p.amount || 0 })
+          items.push({ kind: 'payment', at: p.at, name: fullName, label: PLAN_LABELS[p.type] || p.type, amount: p.amount || 0, discountAmount: p.discountReason === 'anniversary' ? p.discountAmount : 0 })
       })
     })
     quickVisits.filter(v => v.at?.startsWith(today)).forEach(v => {
@@ -196,6 +195,9 @@ export default function IncomePanel({ members = [], quickVisits = [] }) {
                         <div>
                           <div className="text-sm font-semibold text-white/90">{item.name}</div>
                           <div className="text-xs text-white/60">{item.label}</div>
+                          {item.discountAmount > 0 && (
+                            <div className="text-xs text-emerald-400">Aniversario: −${item.discountAmount.toLocaleString('es-MX')}</div>
+                          )}
                         </div>
                       </div>
                       <div className="text-right flex-shrink-0">

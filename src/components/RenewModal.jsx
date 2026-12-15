@@ -1,11 +1,13 @@
 import React, { useState } from 'react'
 import { motion } from 'framer-motion'
-import { RefreshCw, X, Calendar, CheckCircle2 } from 'lucide-react'
+import { RefreshCw, X, Calendar } from 'lucide-react'
 import membersService from '../services/membersService'
+import AnniversaryDiscount from './AnniversaryDiscount'
 
 export default function RenewModal({ member, onClose, onSave }) {
   const [planType, setPlanType]           = useState('mensual')
   const [recordPayment, setRecordPayment] = useState(true)
+  const [anniversaryDiscount, setAnniversaryDiscount] = useState(false)
   const [saving, setSaving]               = useState(false)
 
   const today   = membersService.getTodayLocal()
@@ -16,7 +18,8 @@ export default function RenewModal({ member, onClose, onSave }) {
     ? membersService.addDays(member.expiry, 1)
     : today
 
-  const planInfo  = membersService.PLANS[planType] || { price: 0, label: 'Mensual' }
+  const applyDiscount = recordPayment && anniversaryDiscount
+  const pricing = membersService.calculatePrice(planType, 1, applyDiscount)
   const newExpiry = membersService.computeExpiry(startDate, planType)
 
   const handleRenew = async () => {
@@ -25,10 +28,11 @@ export default function RenewModal({ member, onClose, onSave }) {
       setSaving(true)
       await membersService.updateMember(member.id, {
         planType,
-        joinDate: startDate
+        joinDate: startDate,
+        anniversaryDiscount: applyDiscount
       })
       if (recordPayment) {
-        await membersService.registerPayment(member.id, { type: planType })
+        await membersService.registerPayment(member.id, { type: planType, anniversaryDiscount: applyDiscount })
       }
       onSave()
       onClose()
@@ -48,7 +52,7 @@ export default function RenewModal({ member, onClose, onSave }) {
       <motion.div
         initial={{ opacity: 0, scale: 0.9, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } }}
-        className="relative w-full max-w-sm rounded-2xl border border-white/[0.08] overflow-hidden"
+        className="relative w-full max-w-sm max-h-[90vh] rounded-2xl border border-white/[0.08] overflow-y-auto"
         style={{ background: '#0f1623', boxShadow: '0 30px 80px rgba(0,0,0,0.7)' }}
         onClick={e => e.stopPropagation()}
       >
@@ -74,6 +78,7 @@ export default function RenewModal({ member, onClose, onSave }) {
               <select
                 value={planType}
                 onChange={e => setPlanType(e.target.value)}
+                disabled={saving}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/[0.09] focus:border-potros-red/60 focus:outline-none text-white text-sm transition-all"
               >
                 {Object.entries(membersService.PLANS)
@@ -101,16 +106,27 @@ export default function RenewModal({ member, onClose, onSave }) {
             </div>
 
             <label className="flex items-center gap-3 cursor-pointer group p-3 rounded-xl hover:bg-white/[0.03] transition-colors">
-              <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-all ${
-                recordPayment ? 'bg-potros-red border-potros-red' : 'border-white/20 group-hover:border-white/40'
-              }`}>
-                {recordPayment && <CheckCircle2 size={11} className="text-white" />}
-              </div>
-              <input type="checkbox" checked={recordPayment} onChange={e => setRecordPayment(e.target.checked)} className="hidden" />
+              <input
+                type="checkbox"
+                checked={recordPayment}
+                disabled={saving}
+                onChange={e => {
+                  setRecordPayment(e.target.checked)
+                  if (!e.target.checked) setAnniversaryDiscount(false)
+                }}
+                className="h-4 w-4 flex-shrink-0 accent-potros-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potros-red focus-visible:ring-offset-2 focus-visible:ring-offset-potros-surface"
+              />
               <span className="text-sm text-white/60 group-hover:text-white/80 transition-colors">
-                Registrar pago — <span className="font-bold text-white">${planInfo.price}</span>
+                Registrar pago — <span className="font-bold text-white">${pricing.amount.toLocaleString('es-MX')}</span>
               </span>
             </label>
+            <AnniversaryDiscount
+              checked={applyDiscount}
+              onChange={setAnniversaryDiscount}
+              pricing={pricing}
+              disabled={saving}
+              paymentEnabled={recordPayment}
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">

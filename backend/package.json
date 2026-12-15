@@ -5,6 +5,7 @@
   "main": "src/server.js",
   "scripts": {
     "dev": "node --watch src/server.js",
+    "test": "node --test test/*.test.js",
     "start": "node src/server.js"
   },
   "dependencies": {

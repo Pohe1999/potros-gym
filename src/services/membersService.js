@@ -1,17 +1,7 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+import { PLANS, calculatePrice } from '../../backend/src/pricing.js'
+export { PLANS } from '../../backend/src/pricing.js'
 
-// BUG FIX v3: planes mensuales/anuales usan meses calendario
-export const PLANS = {
-  visita:       { days: 0,   months: 0,  price: 80,   label: 'Visita' },
-  semana:       { days: 7,   months: 0,  price: 150,  label: '1 Semana' },
-  '15dias':     { days: 15,  months: 0,  price: 250,  label: '15 Días' },
-  mensualPromo: { days: 30,  months: 1,  price: 400,  label: 'Mensual Promo' },
-  estudiante:   { days: 30,  months: 1,  price: 350,  label: 'Promo Estudiantes' },
-  mensual:      { days: 30,  months: 1,  price: 500,  label: 'Mensual' },
-  hotSale:      { days: 30,  months: 1,  price: 425,  label: 'Mensual Hot Sale 🔥' },
-  parejas:      { days: 30,  months: 1,  price: 400,  label: 'Parejas o Más' },
-  anual:        { days: 365, months: 12, price: 5000, label: 'Anual' }
-}
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
 // Obtiene la fecha local en formato YYYY-MM-DD en la zona America/Mexico_City
 function getTodayLocal() {
@@ -66,7 +56,7 @@ async function fetchJSON(url, options = {}) {
     try {
       const data = await res.json()
       if (data?.error) message = data.error
-    } catch (e) {
+    } catch {
       // ignore json parse errors
     }
     throw new Error(message)
@@ -77,6 +67,7 @@ async function fetchJSON(url, options = {}) {
 
 const membersService = {
   PLANS,
+  calculatePrice,
   computeExpiry,
   formatSpanishDate,
   getTodayLocal,

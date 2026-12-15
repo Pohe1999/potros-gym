@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef } from 'react'
 
 export default function SidebarCounters({ members = [], stats = {} }) {
   const total = stats.total ?? members.length
@@ -7,19 +7,6 @@ export default function SidebarCounters({ members = [], stats = {} }) {
   // Use explicit member visits count only. Do not fallback to a general totalVisitsToday
   // to avoid showing a general counter above the specific "Visitas pagadas" card.
   const memberVisitsToday = stats.memberVisitsToday ?? 0
-  const quickVisitsToday = stats.quickVisitsToday ?? 0
-
-  const [pulse, setPulse] = useState({ total: false, active: false, inactive: false, visits: false, quick: false })
-  const prev = useRef({ total, active, inactive, memberVisitsToday, quickVisitsToday })
-
-  useEffect(() => {
-    if (prev.current.total !== total) { setPulse(p => ({ ...p, total: true })); setTimeout(()=>setPulse(p=>({ ...p, total: false })), 700)}
-    if (prev.current.active !== active) { setPulse(p => ({ ...p, active: true })); setTimeout(()=>setPulse(p=>({ ...p, active: false })), 700)}
-    if (prev.current.inactive !== inactive) { setPulse(p => ({ ...p, inactive: true })); setTimeout(()=>setPulse(p=>({ ...p, inactive: false })), 700)}
-    if (prev.current.memberVisitsToday !== memberVisitsToday) { setPulse(p => ({ ...p, visits: true })); setTimeout(()=>setPulse(p=>({ ...p, visits: false })), 700)}
-    if (prev.current.quickVisitsToday !== quickVisitsToday) { setPulse(p => ({ ...p, quick: true })); setTimeout(()=>setPulse(p=>({ ...p, quick: false })), 700)}
-    prev.current = { total, active, inactive, memberVisitsToday, quickVisitsToday }
-  }, [total, active, inactive, memberVisitsToday, quickVisitsToday])
 
   return (
     // Desktop: compact, consistent cards for all counters
@@ -29,16 +16,29 @@ export default function SidebarCounters({ members = [], stats = {} }) {
         <div className="pointer-events-none absolute -left-6 -top-6 w-28 h-28 bg-gradient-to-tr from-pink-600/20 via-purple-600/10 to-blue-500/10 rounded-full blur-3xl opacity-40" />
         <div className="pointer-events-none absolute right-0 -bottom-6 w-24 h-24 bg-gradient-to-br from-amber-400/15 via-orange-400/10 to-red-500/10 rounded-full blur-2xl opacity-30" />
 
-        <CardTiny title="Socios" value={total} pulse={pulse.total} accent="from-rose-500/20 to-pink-500/10" icon={IconUsers} textClass="text-potros-red" />
-        <CardTiny title="Activos" value={active} pulse={pulse.active} accent="from-emerald-500/20 to-green-500/10" textClass="text-green-300" />
-        <CardTiny title="Inactivos" value={inactive} pulse={pulse.inactive} accent="from-amber-400/20 to-yellow-500/10" textClass="text-amber-200" />
-        <CardTiny title="Entradas hoy" subtitle="Socios" value={memberVisitsToday} pulse={pulse.visits} accent="from-sky-500/20 to-blue-600/15" textClass="text-sky-100" />
+        <CardTiny title="Socios" value={total} accent="from-rose-500/20 to-pink-500/10" icon={IconUsers} textClass="text-potros-red" />
+        <CardTiny title="Activos" value={active} accent="from-emerald-500/20 to-green-500/10" textClass="text-green-300" />
+        <CardTiny title="Inactivos" value={inactive} accent="from-amber-400/20 to-yellow-500/10" textClass="text-amber-200" />
+        <CardTiny title="Entradas hoy" subtitle="Socios" value={memberVisitsToday} accent="from-sky-500/20 to-blue-600/15" textClass="text-sky-100" />
       </div>
     </aside>
   )
 }
 
-function CardTiny({ title, subtitle, value, pulse, accent = 'from-gray-700/30 to-gray-900/40', textClass = 'text-white', icon: Icon }) {
+function CardTiny({ title, subtitle, value, accent = 'from-gray-700/30 to-gray-900/40', textClass = 'text-white', icon: Icon }) {
+  const valueRef = useRef(null)
+  const previousValue = useRef(value)
+
+  useEffect(() => {
+    if (previousValue.current === value) return
+    previousValue.current = value
+    const animation = valueRef.current?.animate(
+      [{ opacity: 1 }, { opacity: 0.5 }, { opacity: 1 }],
+      { duration: 700, easing: 'ease-in-out' },
+    )
+    return () => animation?.cancel()
+  }, [value])
+
   return (
     <div className={`relative min-w-[130px] bg-gray-900/70 backdrop-blur-sm border border-white/5 rounded-xl p-3 shadow-lg ring-1 ring-white/5 hover:-translate-y-1 transition-all duration-200`}> 
       <div className={`absolute inset-0 rounded-xl bg-gradient-to-br ${accent} opacity-70 pointer-events-none`} />
@@ -49,7 +49,7 @@ function CardTiny({ title, subtitle, value, pulse, accent = 'from-gray-700/30 to
         <div className="flex-1">
           <div className="text-[11px] text-white/80 font-semibold uppercase leading-tight">{title}</div>
           {subtitle && <div className="text-[10px] text-white/60 leading-tight">{subtitle}</div>}
-          <div className={`mt-1 text-xl font-extrabold ${textClass} ${pulse ? 'animate-pulse' : ''}`}>{value.toLocaleString()}</div>
+          <div ref={valueRef} className={`mt-1 text-xl font-extrabold ${textClass}`}>{value.toLocaleString()}</div>
         </div>
       </div>
     </div>

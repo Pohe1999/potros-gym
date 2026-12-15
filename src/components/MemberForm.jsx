@@ -2,15 +2,10 @@ import React, { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { UserPlus, User, Phone, Calendar, Shield, Minus, Plus, AlertCircle, CheckCircle2 } from 'lucide-react'
 import membersService from '../services/membersService'
+import AnniversaryDiscount from './AnniversaryDiscount'
 
 const PLAN_OPTIONS = [
-  { value: 'semana',    label: '1 Semana',          sublabel: '$150' },
-  { value: '15dias',    label: '15 Días',            sublabel: '$250' },
-  { value: 'estudiante',label: 'Promo Estudiantes',  sublabel: '$350' },
-  { value: 'mensual',   label: 'Mensual',                sublabel: '$500' },
-  { value: 'hotSale',   label: 'Mensual Hot Sale 🔥',  sublabel: '$425' },
-  { value: 'parejas',   label: 'Parejas o Más',        sublabel: '$400' },
-  { value: 'anual',     label: 'Anual',              sublabel: '$5,000' },
+  'semana', '15dias', 'estudiante', 'mensual', 'hotSale', 'parejas', 'anual',
 ]
 
 function FormSection({ title, icon: Icon, children }) {
@@ -50,14 +45,14 @@ export default function MemberForm({ onSave, onShowToast }) {
   const [joinDate,  setJoinDate]  = useState(membersService.getTodayLocal())
   const [planType,  setPlanType]  = useState('mensual')
   const [quantity,  setQuantity]  = useState(1)
-  const [pricePreview,  setPricePreview]  = useState(membersService.PLANS['mensual'].price)
+  const [anniversaryDiscount, setAnniversaryDiscount] = useState(false)
   const [expiryPreview, setExpiryPreview] = useState(membersService.computeExpiry(membersService.getTodayLocal(), 'mensual'))
   const [error,   setError]   = useState('')
   const [loading, setLoading] = useState(false)
+  const pricing = membersService.calculatePrice(planType, quantity, anniversaryDiscount)
 
   useEffect(() => {
     const p = membersService.PLANS[planType] || { price: 0 }
-    setPricePreview(p.price * quantity)
     // BUG FIX v3: usa addMonths para planes mensuales/anuales
     if (planType === 'visita') {
       setExpiryPreview(joinDate)
@@ -78,9 +73,10 @@ export default function MemberForm({ onSave, onShowToast }) {
     }
     try {
       setLoading(true)
-      const created = await membersService.addMember({ firstName, paterno, materno, phone, joinDate, planType, quantity })
+      const created = await membersService.addMember({ firstName, paterno, materno, phone, joinDate, planType, quantity, anniversaryDiscount: planType !== 'visita' && anniversaryDiscount })
       setFirstName(''); setPaterno(''); setMaterno(''); setPhone('')
       setJoinDate(membersService.getTodayLocal()); setPlanType('mensual'); setQuantity(1)
+      setAnniversaryDiscount(false)
       if (onShowToast) onShowToast(`${created.firstName} ${created.paterno} registrado ✅`, 'success')
       onSave()
     } catch (err) {
@@ -186,9 +182,10 @@ export default function MemberForm({ onSave, onShowToast }) {
                 onChange={e => setPlanType(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-lg bg-white/[0.05] border border-white/[0.09] focus:border-potros-red/60 focus:outline-none text-white text-sm transition-all"
               >
-                {PLAN_OPTIONS.map(p => (
-                  <option key={p.value} value={p.value}>{p.label} — {p.sublabel}</option>
-                ))}
+                {PLAN_OPTIONS.map(value => {
+                  const plan = membersService.PLANS[value]
+                  return <option key={value} value={value}>{plan.label} — ${plan.price.toLocaleString('es-MX')}</option>
+                })}
               </select>
             </div>
           </div>
@@ -219,21 +216,19 @@ export default function MemberForm({ onSave, onShowToast }) {
             </div>
           )}
 
-          {/* Preview */}
-          <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <div className="text-xs text-white/60 mb-1 font-medium">Precio total</div>
-                <div className="text-3xl font-extrabold text-potros-red">${pricePreview.toLocaleString()}</div>
-                {quantity > 1 && (
-                  <div className="text-xs text-white/55 mt-1">${(pricePreview / quantity).toLocaleString()} × {quantity}</div>
-                )}
-              </div>
-              <div className="text-right">
-                <div className="text-xs text-white/60 mb-1 font-medium">Vencimiento</div>
-                <div className="text-sm font-bold text-emerald-400 leading-tight">{membersService.formatSpanishDate(expiryPreview)}</div>
-              </div>
-            </div>
+          {planType !== 'visita' && (
+            <AnniversaryDiscount
+              checked={anniversaryDiscount}
+              onChange={setAnniversaryDiscount}
+              pricing={pricing}
+              quantity={quantity}
+              disabled={loading}
+            />
+          )}
+
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-white/[0.06] bg-white/[0.03] p-4">
+            <div className="text-xs text-white/60 font-medium">Vencimiento</div>
+            <div className="text-sm font-bold text-emerald-400 leading-tight text-right">{membersService.formatSpanishDate(expiryPreview)}</div>
           </div>
         </FormSection>
 

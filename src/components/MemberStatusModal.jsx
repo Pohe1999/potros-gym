@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Dumbbell, RefreshCw, LogIn, Phone, Calendar, Shield, Activity, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import membersService, { PLANS } from '../services/membersService'
+import AnniversaryDiscount from './AnniversaryDiscount'
 
 // BUG FIX v3: agregar T23:59:59 para que el vencimiento sea al final del día
 function daysUntil(dateISO) {
@@ -19,9 +20,11 @@ export default function MemberStatusModal({ member, onClose, onChange = () => {}
   const fullName = `${member.firstName || member.name || ''} ${member.paterno || ''} ${member.materno || ''}`.trim()
 
   const [renewPlan, setRenewPlan] = useState('mensual')
+  const [anniversaryDiscount, setAnniversaryDiscount] = useState(false)
   const [saving, setSaving]       = useState(false)
   const [entrySaving, setEntrySaving] = useState(false)
   const actionLocked = saving || entrySaving || isBusy
+  const pricing = membersService.calculatePrice(renewPlan, 1, anniversaryDiscount)
 
   // Previsualizar fecha de vencimiento del plan a renovar
   const renewPreviewExpiry = (() => {
@@ -56,8 +59,8 @@ export default function MemberStatusModal({ member, onClose, onChange = () => {}
       const startDate     = (!expired && member.expiry) ? membersService.addDays(member.expiry, 1) : today
       const hasVisitToday = (member.visits || []).some(v => v.at && v.at.startsWith(today))
 
-      await membersService.updateMember(member.id, { planType: renewPlan, joinDate: startDate })
-      await membersService.registerPayment(member.id, { type: renewPlan })
+      await membersService.updateMember(member.id, { planType: renewPlan, joinDate: startDate, anniversaryDiscount })
+      await membersService.registerPayment(member.id, { type: renewPlan, anniversaryDiscount })
       if (!hasVisitToday) await membersService.registerVisit(member.id, { method: 'manual' })
 
       if (onShowToast) {
@@ -176,6 +179,7 @@ export default function MemberStatusModal({ member, onClose, onChange = () => {}
               <select
                 value={renewPlan}
                 onChange={e => setRenewPlan(e.target.value)}
+                disabled={actionLocked}
                 className="w-full p-2.5 rounded-lg bg-white/[0.05] border border-white/[0.09] focus:border-potros-red/60 focus:outline-none text-white text-sm mb-3 transition-all"
               >
                 {Object.entries(PLANS)
@@ -185,6 +189,14 @@ export default function MemberStatusModal({ member, onClose, onChange = () => {}
                   ))
                 }
               </select>
+              <div className="mb-3">
+                <AnniversaryDiscount
+                  checked={anniversaryDiscount}
+                  onChange={setAnniversaryDiscount}
+                  pricing={pricing}
+                  disabled={actionLocked}
+                />
+              </div>
               <div className="text-[11px] text-white/60 mb-2.5">
                 {!expired && member.expiry
                   ? `La nueva membresía inicia el ${membersService.addDays(member.expiry, 1)} — no perderá días activos`

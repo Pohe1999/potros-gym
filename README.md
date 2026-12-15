@@ -1,12 +1,12 @@
 # Potros GYM — Gestor de membresías (Frontend)
 
-Proyecto inicial para un gestor de socios de gimnasio. Interfaz moderna creada con React + Vite y Tailwind CSS. La persistencia inicial usa `localStorage`; en el futuro se integrará con MongoDB.
+Gestor de socios de gimnasio con React + Vite y Tailwind CSS. El frontend consulta la API Express de `backend/`, que persiste socios, entradas, pagos y visitas rápidas en MongoDB.
 
 Tecnologías:
 
 - React + Vite
 - Tailwind CSS
-- LocalStorage (placeholder para persistencia)
+- Express + Mongoose + MongoDB
 
 Rápido inicio:
 
@@ -33,13 +33,24 @@ Qué incluye esta versión inicial:
 
 - Configuración de Tailwind (`tailwind.config.cjs`, `postcss.config.cjs`).
 - Componentes: `Header`, `MemberList`, `MemberCard`, `MemberForm`.
-- Servicio `src/services/membersService.js` que implementa CRUD en `localStorage` y cálculo de vencimiento de membresía.
+- Servicio `src/services/membersService.js` que consume la API REST y calcula la vista previa del vencimiento.
 
 Próximos pasos sugeridos:
 
-- Integrar backend con MongoDB y exponer API REST/GraphQL.
 - Añadir autenticación (admins), roles y permisos.
 - Mejorar validaciones de formulario y tests.
+
+## Tarifas y descuento de aniversario
+
+- Los nuevos pases diarios cuestan **$40 MXN** y las nuevas anualidades **$3,800 MXN**.
+- La casilla **Aplicar descuento de aniversario** es opcional, comienza desmarcada y resta **$50 al total de una inscripción o renovación**, una sola vez aunque se contraten varios períodos. Aplica a todos los planes de membresía disponibles; el pase diario conserva su precio de $40.
+- La anualidad con aniversario queda en $3,750. Al renovar sin registrar pago no se aplica descuento.
+- `backend/src/pricing.js` contiene las tarifas y el cálculo compartido por frontend y backend. La API calcula el cobro; no acepta un importe arbitrario enviado por el navegador.
+- Cada pago nuevo guarda su importe base, descuento e importe final. Los ingresos, gráficas y CSV suman el `amount` guardado, nunca recalculan el historial usando las tarifas actuales. **No hay migraciones ni actualizaciones masivas de registros anteriores.**
+
+Para arrancar la API local, definir `MONGO_URI=mongodb://127.0.0.1:27017/potros_gym_manager_local_dev`, `HOST=127.0.0.1` y `PORT=4000` en el entorno del proceso antes de ejecutar `npm start` desde `backend/`. El frontend usa `VITE_API_URL=http://127.0.0.1:4000`.
+
+`npm test` ejecuta las pruebas de precios y regresión de pagos. La integración requiere MongoDB en `127.0.0.1:27017`; crea una base exclusiva de pruebas y la elimina al terminar. Nunca utiliza el `MONGO_URI` de producción ni la base local de desarrollo.
 
 ## Integración de Biometría (Futuro)
 

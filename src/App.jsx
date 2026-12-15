@@ -17,6 +17,13 @@ const pageVariants = {
   exit:    { opacity: 0, y: -12, transition: { duration: 0.18 } },
 }
 
+function fetchDashboardData() {
+  return Promise.all([
+    membersService.getMembers(),
+    membersService.getQuickVisits(),
+  ])
+}
+
 function App() {
   const [members, setMembers]         = useState([])
   const [quickVisits, setQuickVisits] = useState([])
@@ -26,14 +33,12 @@ function App() {
   const showToast = (message, type = 'success') => setToast({ message, type })
   const dismissToast = () => setToast(null)
 
-  const load = useCallback(async () => {
-    const [memberData, quickVisitData] = await Promise.all([
-      membersService.getMembers(),
-      membersService.getQuickVisits(),
-    ])
+  const applyData = useCallback(([memberData, quickVisitData]) => {
     setMembers(memberData)
     setQuickVisits(quickVisitData)
   }, [])
+
+  const load = useCallback(() => fetchDashboardData().then(applyData), [applyData])
 
   const stats = useMemo(() => {
     const today = membersService.getTodayLocal()
@@ -63,7 +68,13 @@ function App() {
     }
   }, [members, quickVisits])
 
-  useEffect(() => { load().catch(console.error) }, [load])
+  useEffect(() => {
+    let cancelled = false
+    fetchDashboardData()
+      .then(data => { if (!cancelled) applyData(data) })
+      .catch(error => { if (!cancelled) console.error(error) })
+    return () => { cancelled = true }
+  }, [applyData])
 
   const pages = {
     checkin: (

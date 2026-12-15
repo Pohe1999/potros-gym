@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Search, Users, CheckCircle2, XCircle, Clock } from 'lucide-react'
 import MemberCard from './MemberCard'
-import membersService from '../services/membersService'
 
 const FILTERS = [
   { id: 'all',     label: 'Todos' },

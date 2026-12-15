@@ -29,6 +29,10 @@ const paymentSchema = new mongoose.Schema({
   at: String,
   type: String,
   amount: Number,
+  // Sin defaults: los pagos anteriores conservan su estructura e importe.
+  baseAmount: Number,
+  discountAmount: Number,
+  discountReason: String,
   createdAt: String
 })
 
