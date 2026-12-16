@@ -42,8 +42,8 @@ Próximos pasos sugeridos:
 
 ## Tarifas y descuento de aniversario
 
-- Los nuevos pases diarios cuestan **$40 MXN** y las nuevas anualidades **$3,800 MXN**.
-- La casilla **Aplicar descuento de aniversario** es opcional, comienza desmarcada y resta **$50 al total de una inscripción o renovación**, una sola vez aunque se contraten varios períodos. Aplica a todos los planes de membresía disponibles; el pase diario conserva su precio de $40.
+- Los nuevos pases diarios cuestan **$80 MXN** y las nuevas anualidades **$3,800 MXN**.
+- La casilla **Aplicar descuento de aniversario** es opcional, comienza desmarcada y resta **$50 al total de una inscripción o renovación**, una sola vez aunque se contraten varios períodos. Aplica a todos los planes de membresía disponibles; el pase diario conserva su precio de $80.
 - La anualidad con aniversario queda en $3,750. Al renovar sin registrar pago no se aplica descuento.
 - `backend/src/pricing.js` contiene las tarifas y el cálculo compartido por frontend y backend. La API calcula el cobro; no acepta un importe arbitrario enviado por el navegador.
 - Cada pago nuevo guarda su importe base, descuento e importe final. Los ingresos, gráficas y CSV suman el `amount` guardado, nunca recalculan el historial usando las tarifas actuales. **No hay migraciones ni actualizaciones masivas de registros anteriores.**

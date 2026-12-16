@@ -1,6 +1,6 @@
 Pruebas manuales - Flujos críticos
 
-Objetivo: verificar que el sistema separa correctamente "Entradas" (socios) y "Visitas" (pase diario $40 para cobros nuevos).
+Objetivo: verificar que el sistema separa correctamente "Entradas" (socios) y "Visitas" (pase diario $80 para cobros nuevos).
 
 1) Nuevo socio crea entrada automática
 - Acción:
@@ -14,12 +14,12 @@ Objetivo: verificar que el sistema separa correctamente "Entradas" (socios) y "V
 2) Registrar visita para NO-socio (pase diario)
 - Acción:
   - Ir a "Registrar Visita" y escribir un nombre que NO coincida con ningún socio, por ejemplo: "Visitante Demo".
-    - Enviar formulario (debe cobrar $40).
+    - Enviar formulario (debe cobrar $80).
 - Resultado esperado:
-  - Se crea un registro en `quick-visits` con `amount: 40` y `at` con timestamp local.
+  - Se crea un registro en `quick-visits` con `amount: 80` y `at` con timestamp local.
   - Se crea una `Visit` con `memberId: 'visitor'`, método `quick-visit` y `paymentType: 'visita'`.
   - En `Registrar Visita` se debe listar esta visita en los movimientos de hoy.
-    - En `Panel de Ingresos` y exportación, el pago aparece como tipo `visita` y suma +40 a ingresos.
+    - En `Panel de Ingresos` y exportación, el pago aparece como tipo `visita` y suma +80 a ingresos.
 
 3) Intentar registrar visita con nombre que coincide con socio
 - Acción:
@@ -27,7 +27,7 @@ Objetivo: verificar que el sistema separa correctamente "Entradas" (socios) y "V
 - Resultado esperado:
   - Frontend muestra advertencia y NO crea `quick-visit`.
   - Backend rechazará con 400 si se intenta por API directa.
-  - Se debe usar `Registro de Entrada` para marcar la entrada del socio (no cobrarle $40 si es socio y no paga visita).
+  - Se debe usar `Registro de Entrada` para marcar la entrada del socio (no cobrarle $80 si es socio y no paga visita).
 
 4) Registrar entrada de socio (Checkin)
 - Acción:
@@ -68,6 +68,6 @@ Notas de depuración:
 - Revisar ambos accesos a renovación: lista de socios y buscador de entrada. El total mostrado debe coincidir con el pago guardado.
 - En la renovación desde la lista, desmarcar `Registrar pago` debe limpiar y deshabilitar aniversario.
 - Confirmar que cada formulario nuevo inicia con aniversario desmarcado.
-- Los pagos previos (por ejemplo una anualidad de $5,000 y visitas de $80) conservan exactamente su importe en ingresos y CSV.
+- Los pagos previos (por ejemplo una anualidad de $5,000 y visitas de $40) conservan exactamente su importe en ingresos y CSV.
 
 Pruebas automatizadas: `npm test` desde la raíz. Requieren MongoDB local en `127.0.0.1:27017` y usan una base temporal exclusiva, nunca la base del gimnasio.

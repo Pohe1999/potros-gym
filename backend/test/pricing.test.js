@@ -3,7 +3,7 @@ import test from 'node:test'
 import { PLANS, calculatePrice } from '../src/pricing.js'
 
 test('las tarifas nuevas conservan los demás planes', () => {
-  assert.equal(PLANS.visita.price, 40)
+  assert.equal(PLANS.visita.price, 80)
   assert.equal(PLANS.anual.price, 3800)
   assert.equal(PLANS.mensual.price, 500)
   assert.equal(PLANS.semana.price, 150)
@@ -60,9 +60,9 @@ test('el aniversario es opcional y resta $50 una sola vez al total', () => {
   })
 })
 
-test('visita cuesta $40 y no acepta aniversario', () => {
+test('visita cuesta $80 y no acepta aniversario', () => {
   assert.deepEqual(calculatePrice('visita'), {
-    baseAmount: 40, discountAmount: 0, amount: 40,
+    baseAmount: 80, discountAmount: 0, amount: 80,
   })
   assert.throws(() => calculatePrice('visita', 1, true))
 })

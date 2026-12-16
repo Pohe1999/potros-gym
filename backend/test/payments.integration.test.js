@@ -71,7 +71,7 @@ test('altas, renovaciones y visitas respetan tarifas nuevas sin reescribir histÃ
     at: '2025-12-15T10:00:00', type: 'anual', amount: 5000, createdAt: '2025-12-15T10:00:00',
   })
   const historicQuickVisit = await QuickVisit.collection.insertOne({
-    name: 'VISITA HISTORICA', at: '2025-12-15T11:00:00', amount: 80, createdAt: '2025-12-15T11:00:00',
+    name: 'VISITA HISTORICA', at: '2025-12-15T11:00:00', amount: 40, createdAt: '2025-12-15T11:00:00',
   })
 
   const originalPayment = serializable(await Payment.collection.findOne({ _id: historicPayment.insertedId }))
@@ -141,7 +141,7 @@ test('altas, renovaciones y visitas respetan tarifas nuevas sin reescribir histÃ
 
   await t.test('las lecturas conservan importes histÃ³ricos y no inventan metadatos', async () => {
     const plans = await request('/plans')
-    assert.equal(plans.body.visita.price, 40)
+    assert.equal(plans.body.visita.price, 80)
     assert.equal(plans.body.anual.price, 3800)
     const payments = await request('/payments')
     const oldPayment = payments.body.find(row => row._id === originalPayment._id)
@@ -153,6 +153,7 @@ test('altas, renovaciones y visitas respetan tarifas nuevas sin reescribir histÃ
     const quickVisits = await request('/quick-visits')
     const oldQuickVisit = quickVisits.body.find(row => row._id === originalQuickVisit._id)
     assert.deepEqual(oldQuickVisit, { ...originalQuickVisit, id: originalQuickVisit._id })
+    assert.equal(oldQuickVisit.amount, 40)
     const members = await request('/members')
     assert.deepEqual(members.body.find(row => row.id === 'socio-historico').payments, [{
       id: originalPayment._id, at: originalPayment.at, type: originalPayment.type, amount: originalPayment.amount,
@@ -303,30 +304,30 @@ test('altas, renovaciones y visitas respetan tarifas nuevas sin reescribir histÃ
     await assertHistoryUnchanged()
   })
 
-  await t.test('las visitas nuevas cuestan $40, incluso si un cliente antiguo envÃ­a $80', async () => {
-    for (const suppliedAmount of [undefined, 80, -80]) {
+  await t.test('las visitas nuevas cuestan $80 y conservan las histÃ³ricas de $40', async () => {
+    for (const suppliedAmount of [undefined, 40, -80]) {
       const response = await request('/quick-visits', {
         method: 'POST', body: { name: `VISITANTE ${String(suppliedAmount)}`, amount: suppliedAmount },
       })
       assert.equal(response.status, 201)
-      assert.equal(response.body.amount, 40)
-      assert.equal((await QuickVisit.findById(response.body.id).lean()).amount, 40)
+      assert.equal(response.body.amount, 80)
+      assert.equal((await QuickVisit.findById(response.body.id).lean()).amount, 80)
     }
     const before = new Set((await Payment.find({ memberId: 'socio-historico' }).lean()).map(row => row._id.toString()))
     const visit = await request('/members/socio-historico/visit', {
-      method: 'POST', body: { method: 'manual', paymentType: 'visita', amount: 80 },
+      method: 'POST', body: { method: 'manual', paymentType: 'visita', amount: 40 },
     })
     assert.equal(visit.status, 200)
     const visitPayment = (await Payment.find({ memberId: 'socio-historico' }).lean()).find(row => !before.has(row._id.toString()))
     assert.equal(visitPayment.type, 'visita')
-    assert.equal(visitPayment.amount, 40)
+    assert.equal(visitPayment.amount, 80)
     const direct = await request('/members/socio-historico/payment', {
-      method: 'POST', body: { type: 'visita', amount: 80 },
+      method: 'POST', body: { type: 'visita', amount: 40 },
     })
     assert.equal(direct.status, 200)
     const visitPayments = await Payment.find({ memberId: 'socio-historico', type: 'visita' }).lean()
     assert.equal(visitPayments.length, 2)
-    assert.ok(visitPayments.every(row => row.amount === 40))
+    assert.ok(visitPayments.every(row => row.amount === 80))
     await assertHistoryUnchanged()
   })
 

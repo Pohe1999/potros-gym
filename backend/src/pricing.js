@@ -1,7 +1,7 @@
 // Tarifas para cobros nuevos. Los reportes usan el importe guardado en cada pago.
 // Módulo puro compartido con el frontend: no importar dependencias del servidor.
 export const PLANS = {
-  visita:       { days: 0,   months: 0,  price: 40,   label: 'Visita' },
+  visita:       { days: 0,   months: 0,  price: 80,   label: 'Visita' },
   semana:       { days: 7,   months: 0,  price: 150,  label: '1 Semana' },
   '15dias':     { days: 15,  months: 0,  price: 250,  label: '15 Días' },
   mensualPromo: { days: 30,  months: 1,  price: 400,  label: 'Mensual Promo' },
@@ -25,7 +25,7 @@ export function calculatePrice(planType, quantity = 1, anniversaryDiscount = fal
     throw new Error('El descuento de aniversario debe ser verdadero o falso')
   }
   if (anniversaryDiscount && planType === 'visita') {
-    throw new Error('El descuento de aniversario aplica a membresías; la visita cuesta $40')
+    throw new Error('El descuento de aniversario aplica a membresías; la visita cuesta $80')
   }
 
   const baseAmount = PLANS[planType].price * quantity
